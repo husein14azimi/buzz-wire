@@ -3,45 +3,94 @@
 <head>
 <meta charset="utf-8">
 <title>Tilt buzz wire</title>
-<meta name="claude:search" content="A buzz wire game for phones held in landscape. Tilt the phone to keep a brass ring from touching a winding copper wire. Also called a steady hand game, with drag and arrow key controls as a fallback.">
+<meta name="claude:search" content="A tilt-controlled buzz wire game for phones, always drawn in landscape. Tilt to keep a ring from touching a winding wire. A menu drawer holds easy and hard modes, two editable theme colors and tilt sensitivity. Also called a steady hand game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Karla:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--board:#17454a;--hole:#0f3236;--ink:#fff6e3;--copper:#e8894a;--brass:#ffd45c;--buzz:#ff4d5e;
-box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden}
-body{background:var(--board) radial-gradient(var(--hole) 3px,transparent 4px) 0 0/28px 28px;color:var(--ink);font:500 16px Karla,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+body{background:var(--bg2);color:var(--ink);font:500 16px Karla,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#app{position:fixed;top:0;left:0;overflow:hidden;transform-origin:0 0;background:linear-gradient(150deg,var(--bg1),var(--bg2));
+--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+#app.rot{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-right,0px);--b:env(safe-area-inset-left,0px)}
 canvas{display:block;width:100%;height:100%}
-#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));font-weight:700}
-.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;background:#0b262aee;overflow:auto}
-h1{font:400 clamp(26px,6vw,40px) Bungee,Impact,sans-serif;color:var(--brass)}
-p{max-width:46ch;line-height:1.4}
-button{font:700 16px Karla,system-ui,sans-serif;border:0;border-radius:99px;padding:11px 22px;background:var(--brass);color:#2a1c00;cursor:pointer}
-button.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
-.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font:700 16px Karla,system-ui,sans-serif;border:2px solid var(--line);border-radius:99px;padding:9px 18px;background:var(--surface);color:var(--ink);cursor:pointer}
+button.main,button[aria-pressed=true]{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:var(--accInk)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#hud{position:absolute;top:calc(var(--t) + 16px);left:calc(var(--l) + 18px);font-weight:700}
+#menu{position:absolute;top:calc(var(--t) + 8px);right:calc(var(--r) + 12px);z-index:1}
+#center{position:absolute;left:0;right:0;bottom:calc(var(--b) + 24px);display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:700}
+#start{font-size:20px;padding:12px 44px}
+#scrim{position:absolute;inset:0;background:#0008;z-index:2}
+#drawer{position:absolute;top:0;bottom:0;right:0;width:min(340px,85%);z-index:3;overflow-y:auto;touch-action:auto;background:var(--surface);padding:calc(var(--t) + 14px) calc(var(--r) + 18px) calc(var(--b) + 18px) 18px;display:flex;flex-direction:column;gap:14px;transform:translateX(100%);visibility:hidden;transition:.25s}
+#drawer.open{transform:none;visibility:visible}
+#drawer>*{flex:none}
+h2{font-size:18px;color:var(--acc)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+input[type=color]{width:64px;height:36px;border:2px solid var(--line);border-radius:10px;background:none;padding:2px}
+p{line-height:1.45}
 .hide{display:none!important}
-#rotate{z-index:5}
-@media (orientation:landscape){#rotate{display:none}}
+@media (prefers-reduced-motion:reduce){#drawer{transition:none}}
 </style>
 </head>
 <body>
+<div id="app">
 <canvas id="c" aria-label="Buzz wire playing field"></canvas>
-<div id="hud"><span id="lives"></span><span id="prog"></span><button class="alt" id="cal">Re-centre</button></div>
-<div class="panel" id="menu">
-<h1 id="title">Tilt buzz wire</h1>
-<p id="msg">Hold your phone sideways. Tip the top edge away to raise the ring, and towards you to lower it. Don’t touch the wire. Turn on rotation lock first.</p>
-<div class="row"><button id="easy">Play easy</button><button id="hard" class="alt">Play hard</button></div>
+<div id="hud"></div>
+<button id="menu" aria-label="Open menu">☰</button>
+<div id="center"><span id="msg"></span><button class="main" id="start">Start</button></div>
+<div id="scrim" class="hide"></div>
+<aside id="drawer" aria-label="Menu">
+<div class="row"><h2>Tilt buzz wire</h2><button id="close">Close</button></div>
+<div class="row"><span>Mode</span><span><button id="easy">Easy</button> <button id="hard">Hard</button></span></div>
+<button id="cal">Re-center tilt</button>
+<h2>Edit preferences</h2>
+<label class="row">Background color<input type="color" id="colA"></label>
+<label class="row">Accent color<input type="color" id="colB"></label>
+<div class="row"><span>Sensitivity <b id="sv"></b></span><span><button id="less" aria-label="Less sensitive">−</button> <button id="more" aria-label="More sensitive">+</button></span></div>
+<button id="reset">Reset preferences</button>
+<details><summary>How to play</summary><p>Hold your phone sideways with rotation lock on. Raise the phone toward upright to move the ring up, and lay it flatter to move it down. Don’t touch the wire.</p></details>
+</aside>
 </div>
-<div class="panel" id="rotate"><h1>Turn your phone</h1><p>This game plays in landscape.</p></div>
 <script>
-const $=id=>document.getElementById(id), c=$('c'), g=c.getContext('2d'), LEN=6000;
-let W,H,state='menu',dist=0,lives=3,ring=0,target=0,pitch=null,zero=null,safeUntil=0,flash=0,gap=.16,speed=110,last=0,audio,note='';
+const $=id=>document.getElementById(id), app=$('app'), c=$('c'), g=c.getContext('2d'), LEN=6000;
+const DEF={a:'#14707a',b:'#ffb52e',sens:4,hard:false};
+let prefs={...DEF};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('buzzwire')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('buzzwire',JSON.stringify(prefs))}catch(e){}};
+let W,H,rot=false,state='idle',dist=0,lives=3,ring=.53,target=.53,pitch=null,zero=null,safeUntil=0,flash=0,last=0,audio,note='',pal;
 
-function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
-addEventListener('resize',size);size();
+function hsl(hex){
+  const [r,gr,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255), M=Math.max(r,gr,b), m=Math.min(r,gr,b), d=M-m, l=(M+m)/2;
+  let h=0;if(d)h=M===r?((gr-b)/d+6)%6:M===gr?(b-r)/d+2:(r-gr)/d+4;
+  return [h*60,d?d/(1-Math.abs(2*l-1))*100:0];
+}
+const col=(h,s,l)=>`hsl(${(h+360)%360},${s}%,${l}%)`;
 
-// wire height as a fraction of screen height; starts flat, gets wavier
+// every shade and gradient comes from the two chosen colors
+function theme(){
+  const [h,s]=hsl(prefs.a),[k,t]=hsl(prefs.b);
+  const v={bg1:col(h,s,24),bg2:col(h+20,s,9),surface:col(h,s*.8,13),line:col(h,s*.6,36),ink:col(h,40,95),acc:col(k,t,68),acc2:col(k-22,t,58),accInk:col(k,60,9)};
+  for(const n in v)document.documentElement.style.setProperty('--'+n,v[n]);
+  pal={wire:[col(h-15,s,66),col(h+10,s,84),col(h+40,s,68)],ring:[col(k+15,t,80),col(k,t,64),col(k-22,t,52)],post:v.ink,hole:col(h,s,30)};
+}
+function ui(){
+  $('colA').value=prefs.a;$('colB').value=prefs.b;$('sv').textContent=prefs.sens;
+  $('easy').setAttribute('aria-pressed',!prefs.hard);$('hard').setAttribute('aria-pressed',prefs.hard);
+  theme();save();
+}
+
+// if the browser is in portrait, rotate the whole app so it is always landscape
+function size(){
+  const vw=innerWidth,vh=innerHeight;rot=vh>vw;
+  app.classList.toggle('rot',rot);
+  app.style.width=(rot?vh:vw)+'px';app.style.height=(rot?vw:vh)+'px';
+  app.style.transform=rot?`translate(${vw}px,0) rotate(90deg)`:'none';
+  const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+}
+addEventListener('resize',size);
+
 function wire(s){
   const ramp=Math.max(0,Math.min(1,(s-200)/1200))*(1+Math.max(0,s)/LEN*.4);
   return .53+ramp*(.13*Math.sin(s/150)+.07*Math.sin(s/67+1)+.02*Math.sin(s/31));
@@ -50,15 +99,20 @@ function wire(s){
 function onTilt(e){
   if(e.beta==null||e.gamma==null)return;
   const b=e.beta*Math.PI/180, m=e.gamma*Math.PI/180;
+  const gx=Math.cos(b)*Math.sin(m), gy=-Math.sin(b);
   const a=screen.orientation?screen.orientation.angle:(window.orientation||0);
-  const up=(a===270||a===-90?-1:1)*Math.cos(b)*Math.sin(m);
-  pitch=Math.atan2(up,Math.cos(b)*Math.cos(m))*180/Math.PI;
+  const q=(((a+(rot?90:0))%360)+360)%360;
+  const up=q===90?gx:q===270?-gx:q===180?-gy:gy;
+  const raw=Math.atan2(up,Math.cos(b)*Math.cos(m))*180/Math.PI;
+  // smooth small jitters heavily, follow deliberate moves quickly
+  if(pitch===null)pitch=raw;
+  else{const diff=((raw-pitch+540)%360)-180;pitch+=diff*Math.min(1,.12+Math.abs(diff)/10)}
   if(zero===null)zero=pitch;
-  let d=pitch-zero; d=((d+540)%360)-180;
-  target=.53-d/25*.35;
+  const d=((pitch-zero+540)%360)-180;
+  target=.53+d*prefs.sens*.0025;
 }
 
-async function start(hard){
+async function start(){
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
   note='';
   try{
@@ -66,59 +120,75 @@ async function start(hard){
     if(D&&D.requestPermission&&await D.requestPermission()!=='granted')note='Motion access was refused. Drag to steer.';
   }catch(e){note='Tilt is blocked here. Drag to steer.'}
   addEventListener('deviceorientation',onTilt);
-  gap=hard?.1:.16; speed=hard?150:105;
-  dist=0;lives=3;ring=target=.53;zero=null;pitch=null;safeUntil=0;
-  state='play';$('menu').classList.add('hide');
+  dist=0;lives=3;ring=target=.53;zero=pitch=null;safeUntil=0;state='play';
+  $('center').classList.add('hide');
   setTimeout(()=>{if(pitch===null&&!note)note='No tilt sensor found. Drag to steer.'},1500);
 }
+
+function end(t){state='idle';$('msg').textContent=t;$('start').textContent='Play again';$('center').classList.remove('hide')}
 
 function buzz(now){
   lives--;safeUntil=now+1200;flash=1;
   if(navigator.vibrate)navigator.vibrate(250);
   if(audio){const o=audio.createOscillator(),v=audio.createGain();o.type='sawtooth';o.frequency.value=110;v.gain.value=.25;o.connect(v).connect(audio.destination);o.start();o.stop(audio.currentTime+.3)}
-  if(!lives)end('Buzzed out',`You got ${Math.floor(dist/LEN*100)}% of the way.`);
+  if(!lives)end(`Buzzed out at ${Math.floor(dist/LEN*100)}%`);
 }
 
-function end(t,m){state='menu';$('title').textContent=t;$('msg').textContent=m;$('menu').classList.remove('hide')}
+function grad(x0,y0,x1,y1,stops){const l=g.createLinearGradient(x0,y0,x1,y1);stops.forEach((s,i)=>l.addColorStop(i/(stops.length-1),s));return l}
 
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  const x0=W*.28, r=gap*H/2;
-  if(state==='play'&&W>H){
-    dist+=speed*dt;
-    ring+=(Math.max(.05,Math.min(.95,target))-ring)*Math.min(1,dt*14);
-    let touch=false;
-    for(let dx=-5;dx<=5;dx+=5)if(Math.abs(wire(dist+dx)-ring)*H>r-5)touch=true;
-    if(touch&&now>safeUntil)buzz(now);
-    if(dist>=LEN&&lives)end('You made it',`Finished with ${lives} of 3 lives left.`);
+  const x0=W*.28, r=(prefs.hard?.1:.21)*H/2;
+  if(state==='play'){
+    dist+=(prefs.hard?150:100)*dt;
+    ring+=(Math.max(.05,Math.min(.95,target))-ring)*Math.min(1,dt*18);
+    if([-5,0,5].some(dx=>Math.abs(wire(dist+dx)-ring)*H>r-5)&&now>safeUntil)buzz(now);
+    if(dist>=LEN&&lives)end(`You made it with ${lives} of 3 lives`);
   }
   g.clearRect(0,0,W,H);
+  g.fillStyle=pal.hole;
+  for(let y=14;y<H;y+=28)for(let x=14-(dist%28);x<W;x+=28)g.fillRect(x,y,4,4);
   g.lineCap=g.lineJoin='round';
-  const half=ringHalf=>{g.beginPath();g.ellipse(x0,ring*H,13,r,0,ringHalf?-Math.PI/2:Math.PI/2,ringHalf?Math.PI/2:Math.PI*1.5);g.stroke()};
-  g.strokeStyle=now<safeUntil?'#ff4d5e':'#ffd45c';g.lineWidth=7;
+  const hit=now<safeUntil, style=hit?'#ff4d5e':grad(0,ring*H-r,0,ring*H+r,pal.ring);
+  const half=front=>{g.strokeStyle=style;g.lineWidth=8;g.beginPath();g.ellipse(x0,ring*H,r*.42,r,0,front?-Math.PI/2:Math.PI/2,front?Math.PI/2:Math.PI*1.5);g.stroke()};
   half(false);
   g.beginPath();
   for(let x=-10;x<=W+10;x+=4){const y=wire(dist+x-x0)*H;x<0?g.moveTo(x,y):g.lineTo(x,y)}
-  const stroke=g.strokeStyle;
-  g.strokeStyle='#e8894a';g.lineWidth=7;g.stroke();
-  g.strokeStyle=stroke;half(true);
+  g.strokeStyle=grad(0,0,W,0,pal.wire);g.lineWidth=7;g.stroke();
+  half(true);
   g.beginPath();g.moveTo(x0,ring*H+r);g.lineTo(x0-40,H+20);g.stroke();
   const fx=x0+LEN-dist;
-  if(fx<W+20){g.fillStyle='#fff6e3';g.fillRect(fx,H*.15,8,H*.75)}
+  if(fx<W+20){g.fillStyle=pal.post;g.fillRect(fx,H*.15,8,H*.75)}
   if(flash>0){g.fillStyle=`rgba(255,77,94,${flash*.45})`;g.fillRect(0,0,W,H);flash-=dt*3}
-  if(note){g.fillStyle='#fff6e3';g.font='700 14px Karla,sans-serif';g.textAlign='center';g.fillText(note,W/2,H-14)}
-  $('lives').textContent='Lives: '+lives;
-  $('prog').textContent=Math.min(100,Math.floor(dist/LEN*100))+'%';
+  if(note){g.fillStyle=pal.post;g.font='700 14px Karla,sans-serif';g.textAlign='center';g.fillText(note,W/2,28)}
+  $('hud').textContent=`Lives ${lives}, ${Math.min(100,Math.floor(dist/LEN*100))}% done`;
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
 
-$('easy').onclick=()=>start(false);
-$('hard').onclick=()=>start(true);
-$('cal').onclick=()=>{zero=pitch;target=.53};
-const drag=e=>{if(e.target===c&&(e.buttons||e.pointerType==='touch'))target=e.clientY/H};
+function drawer(open){
+  $('drawer').classList.toggle('open',open);$('scrim').classList.toggle('hide',!open);
+  if(open&&state==='play')state='pause';
+  else if(!open&&state==='pause'){state='play';safeUntil=performance.now()+1200}
+}
+$('menu').onclick=()=>drawer(true);
+$('close').onclick=$('scrim').onclick=()=>drawer(false);
+$('start').onclick=start;
+function mode(hard){
+  if(prefs.hard!==hard&&state==='pause'){end('Mode changed');state='idle'}
+  prefs.hard=hard;ui();
+}
+$('easy').onclick=()=>mode(false);
+$('hard').onclick=()=>mode(true);
+$('cal').onclick=()=>{zero=null;target=ring=.53;drawer(false)};
+$('colA').oninput=e=>{prefs.a=e.target.value;ui()};
+$('colB').oninput=e=>{prefs.b=e.target.value;ui()};
+$('less').onclick=()=>{prefs.sens=Math.max(1,prefs.sens-1);ui()};
+$('more').onclick=()=>{prefs.sens=Math.min(10,prefs.sens+1);ui()};
+$('reset').onclick=()=>{prefs={...DEF,hard:prefs.hard};ui()};
+const drag=e=>{if(e.target===c&&(e.buttons||e.pointerType==='touch'))target=(rot?innerWidth-e.clientX:e.clientY)/H};
 addEventListener('pointerdown',drag);addEventListener('pointermove',drag);
-addEventListener('keydown',e=>{if(e.key==='ArrowUp')target-=.04;if(e.key==='ArrowDown')target+=.04});
+addEventListener('keydown',e=>{if(e.key==='ArrowUp')target-=.04;if(e.key==='ArrowDown')target+=.04;if(e.key==='Escape')drawer(false)});
+ui();size();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
